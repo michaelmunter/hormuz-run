@@ -1,0 +1,1509 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, user-scalable=no"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="theme-color" content="#2c2418" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <title>Hormuz Run</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        background: #f5ebdc;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        user-select: none;
+      }
+      .window {
+        background: #f5ebdc;
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      /* ── Tactical crew bar ── */
+      .tactical-bar {
+        display: flex;
+        justify-content: center;
+        min-height: 52px;
+        padding: 4px 10px;
+        background: rgba(245,235,220,0.95);
+        border-bottom: none;
+        z-index: 10;
+        flex-shrink: 0;
+      }
+      .tactical-bar-inner {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        max-width: 100%;
+        gap: 6px;
+      }
+      .menu-ship-wrap { margin-right: 6px; }
+      .ship-divider {
+        width: 8px;
+        height: 38px;
+        margin: 0 7px 0 1px;
+        flex-shrink: 0;
+        opacity: 0.17;
+        background-color: rgba(58,46,28,0.9);
+        mask-image: url('sprites/ui/ship-chevron.svg');
+        -webkit-mask-image: url('sprites/ui/ship-chevron.svg');
+        mask-repeat: no-repeat;
+        -webkit-mask-repeat: no-repeat;
+        mask-position: center;
+        -webkit-mask-position: center;
+        mask-size: contain;
+        -webkit-mask-size: contain;
+      }
+      .tactical-crew-slots {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex: 1;
+        min-width: 0;
+        overflow-x: auto;
+      }
+      /* Tactical bar uses same warm card styles as dock crew bar */
+
+      .utility-controls {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        margin-left: 6px;
+      }
+      .utility-icons {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        width: 100%;
+      }
+      .utility-icon-btn {
+        width: 22px;
+        height: 22px;
+        border: none;
+        background: none;
+        color: var(--dock-text);
+        cursor: pointer;
+        padding: 0;
+        border-radius: 3px;
+        transition: background 0.15s;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .utility-icon-btn:hover { background: rgba(194,121,26,0.08); }
+      .utility-sound-glyph {
+        display: inline-block;
+        width: 18px;
+        height: 18px;
+        background-color: var(--dock-text);
+        mask-repeat: no-repeat;
+        -webkit-mask-repeat: no-repeat;
+        mask-position: left center;
+        -webkit-mask-position: left center;
+        mask-size: contain;
+        -webkit-mask-size: contain;
+      }
+      .utility-sound-glyph.sound-on {
+        mask-image: url('sprites/ui/soundon.svg');
+        -webkit-mask-image: url('sprites/ui/soundon.svg');
+      }
+      .utility-sound-glyph.sound-off {
+        mask-image: url('sprites/ui/soundoff.svg');
+        -webkit-mask-image: url('sprites/ui/soundoff.svg');
+      }
+      .utility-help-glyph {
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 1;
+        color: var(--dock-text);
+      }
+      .utility-restart-btn {
+        border: none;
+        background: none;
+        color: rgba(58,46,28,0.78);
+        padding: 1px 0;
+        font-size: 9px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.45px;
+        font-family: inherit;
+        cursor: pointer;
+        transition: color 0.15s;
+        text-align: center;
+      }
+      .utility-restart-btn:hover { color: var(--dock-text); }
+
+      .game-area {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        background: #f5ebdc;
+        min-height: 0;
+      }
+      .board-wrap {
+        position: relative;
+        overflow: hidden;
+        cursor: default;
+        transition: opacity 0.4s, box-shadow 0.4s;
+        border-radius: 4px;
+        box-shadow: 0 2px 16px rgba(40,30,15,0.25), 0 0 0 1px rgba(120,90,50,0.12);
+        isolation: isolate;
+      }
+      .board-wrap::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 4;
+        pointer-events: none;
+        opacity: 0;
+        background: rgba(245, 235, 220, 0);
+        backdrop-filter: blur(4px) saturate(0.92);
+        -webkit-backdrop-filter: blur(4px) saturate(0.92);
+        transition: opacity 0.28s ease;
+      }
+      .board-wrap.map-dimmed {
+        opacity: 1;
+        box-shadow: 0 2px 16px rgba(40,30,15,0.25), 0 0 0 1px rgba(120,90,50,0.12);
+      }
+      .board-wrap.map-dimmed::after {
+        opacity: 1;
+      }
+      .board-crossfade {
+        position: absolute;
+        top: 0; left: 0;
+        width: 100%; height: 100%;
+        z-index: 100;
+        pointer-events: none;
+        opacity: 1;
+        transition: opacity 0.8s ease-out;
+      }
+      .board-crossfade.fading { opacity: 0; }
+      canvas {
+        display: block;
+      }
+      #oceanCanvas {
+        position: absolute;
+        top: 0;
+        left: 0;
+        pointer-events: none;
+        z-index: 0;
+      }
+      #gameCanvas {
+        position: relative;
+        z-index: 1;
+      }
+      #landCanvas {
+        position: absolute;
+        top: 0;
+        left: 0;
+        pointer-events: none;
+        z-index: 2;
+      }
+      #spriteCanvas {
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: 3;
+        pointer-events: none;
+      }
+
+      /* Status bar — hidden, kept for JS compat */
+      .win-msg { }
+      .lose-msg { }
+
+      /* Modal overlay */
+      .modal-overlay {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 100;
+        justify-content: center;
+        align-items: center;
+      }
+      .modal-overlay.active {
+        display: flex;
+      }
+      .modal {
+        background: rgba(245, 235, 220, 0.97);
+        border: 1px solid rgba(180,150,110,0.4);
+        border-radius: 8px;
+        padding: 24px;
+        text-align: center;
+        max-width: 380px;
+        box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        color: #3a2e1c;
+      }
+      .modal h2 {
+        font-size: 16px;
+        margin-bottom: 10px;
+        color: #3a2e1c;
+      }
+      .modal p {
+        font-size: 12px;
+        margin-bottom: 12px;
+        line-height: 1.5;
+        color: #5a4a35;
+      }
+      .modal button {
+        border: 1px solid rgba(180,150,110,0.4);
+        border-radius: 4px;
+        background: rgba(210,185,145,0.5);
+        color: #3a2e1c;
+        padding: 6px 22px;
+        font-size: 12px;
+        cursor: pointer;
+        font-family: inherit;
+        transition: background 0.15s;
+      }
+      .modal button:hover {
+        background: rgba(210,185,145,0.7);
+      }
+      .modal button:active {
+        background: rgba(210,185,145,0.3);
+      }
+
+      .action-btn {
+        border: 1px solid rgba(180,150,110,0.4);
+        border-radius: 4px;
+        background: rgba(210,185,145,0.5);
+        color: #3a2e1c;
+        padding: 8px 18px;
+        font-size: 12px;
+        cursor: pointer;
+        font-family: inherit;
+        transition: background 0.15s;
+      }
+      .action-btn:hover {
+        background: rgba(210,185,145,0.7);
+      }
+      .action-btn:active {
+        background: rgba(210,185,145,0.3);
+      }
+
+      /* Score overlay */
+      .score-table {
+        width: 100%;
+        font-size: 12px;
+        margin: 10px 0;
+        border-collapse: collapse;
+        color: #3a2e1c;
+      }
+      .score-table td {
+        padding: 3px 8px;
+        text-align: left;
+      }
+      .score-table td:last-child {
+        text-align: right;
+        font-weight: bold;
+      }
+      .score-table tr:last-child td {
+        border-top: 1px solid rgba(180,150,110,0.3);
+        font-size: 14px;
+        padding-top: 6px;
+      }
+      .score-actions {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        margin-top: 10px;
+      }
+
+      /* Shipwreck crew list */
+      .shipwreck-crew-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        max-height: 260px;
+        overflow-y: auto;
+        margin: 8px 0;
+        text-align: left;
+      }
+      .shipwreck-crew-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 8px;
+        border-radius: 4px;
+        font-size: 11px;
+      }
+      .shipwreck-crew-row.survived {
+        background: rgba(42,138,62,0.1);
+        border: 1px solid rgba(42,138,62,0.25);
+      }
+      .shipwreck-crew-row.dead {
+        background: rgba(160,64,48,0.08);
+        border: 1px solid rgba(160,64,48,0.2);
+        opacity: 0.7;
+      }
+      .shipwreck-portrait {
+        width: 32px;
+        height: 42px;
+        border-radius: 3px;
+        background-size: cover;
+        background-position: center top;
+        background-repeat: no-repeat;
+        flex-shrink: 0;
+      }
+      .shipwreck-crew-row.dead .shipwreck-portrait {
+        filter: grayscale(1);
+      }
+      .shipwreck-crew-info {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .shipwreck-crew-name {
+        font-weight: 600;
+        color: #3a2e1c;
+        font-size: 11px;
+      }
+      .shipwreck-crew-story {
+        font-size: 10px;
+        color: #5a4a35;
+        font-style: italic;
+        line-height: 1.3;
+      }
+
+      /* Mute button */
+      .mute-btn {
+        background: none;
+        border: none;
+        font-size: 16px;
+        cursor: pointer;
+        padding: 2px 4px;
+        line-height: 1;
+      }
+
+      /* Transit controls — floating overlay on canvas */
+      .transit-controls {
+        display: none;
+        position: absolute;
+        bottom: 8px;
+        left: 50%;
+        transform: translateX(-50%);
+        gap: 6px;
+        z-index: 10;
+      }
+      .transit-controls.active {
+        display: flex;
+      }
+      .transit-btn {
+        border: 1px solid rgba(180,150,110,0.3);
+        border-radius: 6px;
+        background: rgba(44,36,24,0.7);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+        color: rgba(245,235,220,0.85);
+        font-size: 18px;
+        cursor: pointer;
+        width: 48px;
+        height: 40px;
+        font-family: inherit;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.15s;
+      }
+      .transit-btn:hover {
+        background: rgba(44,36,24,0.9);
+      }
+      .transit-btn:active {
+        background: rgba(44,36,24,0.5);
+      }
+      .transit-btn.engaged {
+        background: rgba(194,121,26,0.85);
+        border-color: rgba(194,121,26,0.6);
+      }
+
+      /* Rotate prompt for portrait phones */
+      .rotate-prompt {
+        display: none;
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        background: #f5ebdc;
+        color: #3a2e1c;
+        z-index: 200;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        font-size: 18px;
+        text-align: center;
+        padding: 30px;
+        gap: 16px;
+      }
+      .rotate-prompt span {
+        font-size: 48px;
+      }
+
+      /* Small screens: tighten chrome */
+      @media (max-height: 700px) {
+        .tactical-bar { min-height: 42px; padding: 3px 8px; }
+        .transit-btn { width: 40px; height: 34px; font-size: 16px; }
+      }
+
+      /* Portrait phones: show rotate prompt */
+      @media (max-width: 500px) and (orientation: portrait) {
+        .rotate-prompt { display: flex; }
+        .window { display: none; }
+      }
+
+      /* ── Stage trail (top bar, compact) ── */
+      .stage-trail {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 0;
+        font-size: 12px;
+        color: #3a2e1c;
+        line-height: 1.3;
+      }
+      .stage-prev2 { opacity: 0.2; font-size: 10px; }
+      .stage-prev1 { opacity: 0.45; font-size: 11px; }
+      .stage-current { font-weight: 700; opacity: 1; }
+
+      /* ── Map stage card (centered overlay on map) ── */
+      .map-stage-card {
+        --card-space: 18px;
+        display: none;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        padding: 0;
+        text-align: left;
+        z-index: 5;
+        width: min(448px, calc(100vw - 64px));
+        color: #3a2e1c;
+      }
+      .map-stage-card.active { display: block; }
+      .map-stage-card-inner {
+        background: rgba(245, 235, 220, 0.96);
+        border: 1px solid rgba(180,150,110,0.4);
+        border-radius: 10px;
+        padding: var(--card-space);
+        box-shadow: 0 6px 28px rgba(0,0,0,0.25);
+      }
+      .map-stage-card.compact-layout {
+        width: auto;
+        max-width: none;
+      }
+      .map-stage-card.compact-layout .map-stage-card-inner {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 0;
+        padding: var(--card-space);
+      }
+      .map-stage-card h3 {
+        font-size: 15px;
+        font-weight: 700;
+        margin: 0;
+        text-align: left;
+      }
+      .map-stage-card .port-header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 24px;
+        margin-bottom: var(--card-space);
+      }
+      .map-stage-card .stage-date {
+        font-size: 11px;
+        color: #9b8b74;
+        white-space: nowrap;
+        text-align: right;
+      }
+      .map-stage-card .stage-card-body {
+        min-height: 280px;
+        overflow-y: auto;
+        width: 0;
+        min-width: 100%;
+      }
+      .map-stage-card .stage-subtitle {
+        font-weight: 600;
+        color: #6f5f49;
+        text-transform: uppercase;
+        letter-spacing: 0.75px;
+        font-size: 10px;
+        margin-bottom: calc(var(--card-space) * 0.35);
+        text-align: left;
+      }
+      .map-stage-card .stage-detail {
+        font-size: 13px;
+        margin: 6px 0;
+        line-height: 1.5;
+        min-height: 18px;
+      }
+      .map-stage-card .stage-detail strong {
+        color: #2a8a3e;
+      }
+      .map-stage-card .cargo-summary {
+        margin: var(--card-space) 0;
+        padding: var(--card-space);
+        border: 1px solid rgba(180,150,110,0.28);
+        border-radius: 8px;
+        background: rgba(255,255,255,0.45);
+        text-align: left;
+      }
+      .map-stage-card .cargo-summary-title {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.8px;
+        color: #7a6b55;
+        font-weight: 700;
+        margin-bottom: var(--card-space);
+      }
+      .map-stage-card .cargo-summary-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 12px;
+        line-height: 1.45;
+        margin: 2px 0;
+      }
+      .map-stage-card .cargo-summary-label {
+        color: #7a6b55;
+      }
+      .map-stage-card .cargo-summary-value {
+        color: #3a2e1c;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .map-stage-card .cargo-summary-value.positive {
+        color: #2a8a3e;
+      }
+      .map-stage-card .cargo-summary-value.negative {
+        color: #b25540;
+      }
+      .map-stage-card .cargo-summary-value.cost {
+        color: #b25540;
+      }
+      .map-stage-card .cargo-summary-value.muted {
+        color: #9b8b74;
+        font-weight: 500;
+      }
+      .map-stage-card .port-bulletin-list {
+        display: flex;
+        flex-direction: column;
+        gap: calc(var(--card-space) * 0.6);
+        margin: 0 0 var(--card-space);
+        text-align: left;
+      }
+      .map-stage-card .port-bulletin-item {
+        position: relative;
+        padding-left: var(--card-space);
+        font-size: 11px;
+        line-height: 1.45;
+        color: #4a3b25;
+        max-width: 100%;
+      }
+      .map-stage-card .port-bulletin-item::before {
+        content: '';
+        position: absolute;
+        left: calc((var(--card-space) - 6px) / 2);
+        top: 0.62em;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: rgba(194,121,26,0.5);
+      }
+      .map-stage-card .stage-actions {
+        display: flex;
+        align-items: stretch;
+        gap: var(--card-space);
+        margin-top: var(--card-space);
+      }
+      .map-stage-card .stage-secondary-actions {
+        display: flex;
+        align-items: stretch;
+        gap: var(--card-space);
+      }
+      .map-stage-card .stage-sail-btn {
+        border: none;
+        border-radius: 6px;
+        background: #c2791a;
+        color: #fff;
+        padding: 0;
+        width: 140px;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        font-family: inherit;
+        transition: background 0.15s;
+        height: 36px;
+        white-space: nowrap;
+      }
+      .map-stage-card .stage-sail-btn:hover { background: #d4922e; }
+      .map-stage-card .stage-sail-btn.disabled { opacity: 0.35; cursor: not-allowed; pointer-events: none; }
+      .map-stage-card .stage-sail-btn.loading {
+        opacity: 0.7;
+        cursor: wait;
+        pointer-events: none;
+      }
+      .map-stage-card .stage-repair-btn {
+        border: 1px solid rgba(180,150,110,0.4);
+        border-radius: 6px;
+        background: rgba(210,185,145,0.5);
+        color: #3a2e1c;
+        padding: 0 10px;
+        min-width: 96px;
+        height: 36px;
+        font-size: 12px;
+        cursor: pointer;
+        font-family: inherit;
+        transition: background 0.15s;
+      }
+      .map-stage-card .stage-repair-btn:hover { background: rgba(210,185,145,0.7); }
+      .map-stage-card .stage-repair-btn.disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+        pointer-events: none;
+      }
+      .map-stage-card .stage-ship-btn {
+        border: 1px solid rgba(180,150,110,0.4);
+        border-radius: 6px;
+        background: rgba(210,185,145,0.5);
+        color: #3a2e1c;
+        padding: 0 10px;
+        min-width: 84px;
+        height: 36px;
+        font-size: 12px;
+        cursor: pointer;
+        font-family: inherit;
+        transition: background 0.15s;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
+      .map-stage-card .stage-ship-spacer {
+        min-width: 84px;
+        height: 36px;
+        visibility: hidden;
+      }
+      .map-stage-card .stage-ship-btn:hover { background: rgba(210,185,145,0.7); }
+      .map-stage-card .stage-ship-btn.disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+        pointer-events: none;
+      }
+      .map-stage-card .stage-ship-btn-icon {
+        width: 14px;
+        height: 14px;
+        background-color: currentColor;
+        mask-image: url('sprites/ui/ship.svg');
+        -webkit-mask-image: url('sprites/ui/ship.svg');
+        mask-repeat: no-repeat;
+        -webkit-mask-repeat: no-repeat;
+        mask-position: center;
+        -webkit-mask-position: center;
+        mask-size: contain;
+        -webkit-mask-size: contain;
+        transform: scaleX(-1);
+      }
+      .map-stage-card .stage-retire-link {
+        display: block;
+        font-size: 10px;
+        color: #7a6b55;
+        cursor: pointer;
+        margin-top: 8px;
+        text-decoration: underline;
+        background: none;
+        border: none;
+        font-family: inherit;
+      }
+      .map-stage-card .stage-auto-label {
+        font-size: 13px;
+        color: #7a6b55;
+        font-style: italic;
+        min-height: 18px;
+      }
+      .map-stage-card .stage-upgrade-panel {
+        margin-top: var(--card-space);
+      }
+      .map-stage-card .stage-ship-btn.active {
+        background: rgba(180,150,110,0.6);
+        border-color: rgba(160,130,90,0.6);
+        box-shadow: inset 0 1px 3px rgba(0,0,0,0.12);
+      }
+      .map-stage-card.compact-layout .stage-auto-label {
+        margin: 0;
+        white-space: nowrap;
+        text-align: center;
+      }
+
+      /* ── Crew action text ── */
+      .crew-slot-action {
+        font-size: 10px;
+        color: var(--dock-accent);
+        font-weight: 600;
+        line-height: 1.2;
+        min-height: 12px;
+        white-space: nowrap;
+      }
+      .crew-slot-action.reloading {
+        color: rgba(122,107,85,0.72);
+      }
+      .crew-slot-action.deployed {
+        color: rgba(76, 126, 162, 0.92);
+      }
+      .crew-slot-action.dead {
+        color: rgba(178,85,64,0.85);
+      }
+
+      /* ── Theme variables ── */
+      :root {
+        --dock-border: rgba(180, 150, 110, 0.35);
+        --dock-text: #3a2e1c;
+        --dock-text-muted: #7a6b55;
+        --dock-accent: #c2791a;
+        --dock-accent-hover: #d4922e;
+        --dock-green: #2a8a3e;
+        --dock-red: #a04030;
+        --dock-panel-bg: rgba(245, 235, 220, 0.95);
+        --dock-shadow: 0 2px 12px rgba(120,90,50,0.12);
+      }
+
+      /* ── Ship panel in tactical bar ── */
+      .menu-ship-wrap { flex-shrink: 0; }
+      .menu-ship-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        padding: 1px 0;
+        font-family: inherit;
+        color: var(--dock-text);
+        width: 156px;
+      }
+      .ship-panel-head {
+        display: grid;
+        grid-template-columns: 18px 1fr;
+        align-items: center;
+        column-gap: 6px;
+      }
+      .ship-panel-icon {
+        width: 17px;
+        height: 17px;
+        opacity: 1;
+        background-color: var(--dock-text);
+        mask-repeat: no-repeat;
+        -webkit-mask-repeat: no-repeat;
+        mask-position: center;
+        -webkit-mask-position: center;
+        mask-size: contain;
+        -webkit-mask-size: contain;
+        transform: scaleX(-1);
+        flex-shrink: 0;
+        justify-self: center;
+      }
+      .ship-panel-icon.ship-icon {
+        mask-image: url('sprites/ui/ship.svg');
+        -webkit-mask-image: url('sprites/ui/ship.svg');
+      }
+      .ship-panel-class {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--dock-text);
+        font-weight: 700;
+        line-height: 1.2;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .ship-cargo-row {
+        display: grid;
+        grid-template-columns: 18px 1fr;
+        align-items: center;
+        column-gap: 6px;
+      }
+      .ship-cargo-icon {
+        width: 11px;
+        height: 11px;
+        background-color: var(--dock-text);
+        mask-image: url('sprites/ui/oil.svg');
+        -webkit-mask-image: url('sprites/ui/oil.svg');
+        mask-repeat: no-repeat;
+        -webkit-mask-repeat: no-repeat;
+        mask-position: center;
+        -webkit-mask-position: center;
+        mask-size: contain;
+        -webkit-mask-size: contain;
+        flex-shrink: 0;
+        justify-self: center;
+      }
+      .ship-oil-bar {
+        width: 92px;
+        height: 10px;
+        border-radius: 3px;
+        background: rgba(58,46,28,0.12);
+        border: 1px solid rgba(58,46,28,0.12);
+        overflow: hidden;
+        position: relative;
+      }
+      .ship-oil-fill {
+        height: 100%;
+        background: #2d241a;
+        border-radius: 2px;
+      }
+      .ship-hp-row {
+        display: grid;
+        grid-template-columns: 18px 1fr;
+        align-items: center;
+        column-gap: 6px;
+      }
+      .ship-hp-label {
+        font-size: 9px;
+        font-weight: 700;
+        color: var(--dock-text);
+        text-transform: uppercase;
+        letter-spacing: 0.45px;
+        line-height: 1;
+        justify-self: center;
+      }
+      .ship-hp-blocks {
+        display: flex;
+        gap: 2px;
+        align-items: center;
+        justify-content: flex-start;
+      }
+      .ship-hp-block {
+        width: 10px;
+        height: 8px;
+        border-radius: 1.5px;
+        border: 1px solid rgba(0,0,0,0.08);
+      }
+      .ship-hp-block.full { background: var(--dock-green); }
+      .ship-hp-block.empty { background: rgba(160,64,48,0.3); }
+      /* Ship upgrade options in stage card */
+      .stage-ship-upgrade {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 5px 8px;
+        border: 1px solid var(--dock-border);
+        border-radius: 4px;
+        background: rgba(255,255,255,0.4);
+        margin-top: 4px;
+        cursor: pointer;
+        transition: background 0.15s;
+        font-size: 11px;
+      }
+      .stage-ship-upgrade:hover { background: rgba(255,255,255,0.7); }
+      .stage-ship-upgrade.disabled { opacity: 0.35; cursor: not-allowed; pointer-events: none; }
+      .stage-ship-upgrade-name { font-weight: 600; }
+      .stage-ship-upgrade-info { font-size: 10px; color: var(--dock-text-muted); }
+      .stage-ship-upgrade-cost { font-weight: 600; color: var(--dock-green); font-size: 10px; white-space: nowrap; }
+      .stage-section-label {
+        font-size: 9px;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        color: var(--dock-text-muted);
+        font-weight: 600;
+        margin-top: 10px;
+        margin-bottom: 3px;
+      }
+
+      /* Menu right panel (bank, week) — always visible */
+      .menu-right-panel {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        flex-shrink: 0;
+        margin-left: auto;
+        padding-left: 10px;
+        padding-right: 6px;
+      }
+      .menu-bank {
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--dock-green);
+        font-family: "Menlo", "Consolas", monospace;
+        align-self: flex-end;
+      }
+      .menu-week {
+        font-size: 12px;
+        color: var(--dock-text-muted);
+        align-self: flex-end;
+        margin-top: 2px;
+        white-space: nowrap;
+      }
+      .menu-actions {
+        display: flex;
+        gap: 4px;
+        margin-top: 2px;
+      }
+      .menu-sail-btn {
+        border: 1px solid var(--dock-accent);
+        border-radius: 4px;
+        background: var(--dock-accent);
+        color: #fff;
+        padding: 4px 14px;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+        font-family: inherit;
+        transition: background 0.15s;
+      }
+      .menu-sail-btn:hover { background: var(--dock-accent-hover); }
+      .menu-sail-btn.disabled { opacity: 0.35; cursor: not-allowed; pointer-events: none; }
+
+      /* Crew slot wrapper (portrait + text side-by-side) */
+      .crew-slot {
+        display: flex;
+        flex-direction: row;
+        align-items: stretch;
+        gap: 8px;
+        width: 124px;
+        flex-shrink: 0;
+        position: relative;
+        padding: 4px 5px 4px 3px;
+        border-radius: 5px;
+        transition: background 0.15s;
+        cursor: pointer;
+      }
+      .crew-slot:hover { background: rgba(194,121,26,0.08); }
+      .crew-slot-info {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        gap: 0;
+        justify-content: space-between;
+        align-self: stretch;
+        padding: 2px 0;
+      }
+      .crew-slot-top {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+      }
+      .crew-slot-header {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--dock-text);
+        font-weight: 700;
+        line-height: 1.2;
+        white-space: nowrap;
+      }
+      .crew-slot-name {
+        font-size: 11px;
+        color: var(--dock-text);
+        opacity: 0.5;
+        font-weight: 400;
+        line-height: 1.3;
+      }
+      .crew-slot-desc {
+        font-size: 10px;
+        color: var(--dock-text-muted);
+        line-height: 1.3;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 140px;
+      }
+      .crew-slot-empty {
+        width: 36px;
+        height: 46px;
+        flex-shrink: 0;
+        border: 2px dashed var(--dock-accent);
+        border-radius: 4px;
+        background: rgba(194,121,26,0.08);
+        color: var(--dock-accent);
+        font-size: 8px;
+        font-weight: 700;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.15s;
+      }
+      .crew-slot-empty:hover { background: rgba(194,121,26,0.18); }
+
+      /* Crew hover card */
+      .crew-popover {
+        position: fixed;
+        background: var(--dock-panel-bg);
+        border: 1px solid var(--dock-border);
+        border-radius: 8px;
+        box-shadow: var(--dock-shadow);
+        padding: 10px 11px;
+        min-width: 220px;
+        max-width: 260px;
+        z-index: 200;
+        font-size: 11px;
+      }
+      .crew-popover-role {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        color: var(--dock-accent);
+        margin-bottom: 4px;
+      }
+      .crew-popover-role-desc {
+        color: var(--dock-text);
+        font-size: 11px;
+        line-height: 1.4;
+      }
+      .crew-popover-role-effect {
+        color: var(--dock-text-muted);
+        font-size: 10px;
+        line-height: 1.4;
+        margin-top: 3px;
+      }
+      .crew-popover-sep {
+        height: 1px;
+        background: rgba(180,150,110,0.22);
+        margin: 8px 0;
+      }
+      .crew-popover-name {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        color: var(--dock-text);
+      }
+      .crew-popover-crew-desc {
+        color: var(--dock-text-muted);
+        font-size: 10px;
+        line-height: 1.4;
+        margin-top: 2px;
+      }
+      .crew-popover-quirk { color: var(--dock-text-muted); font-size: 10px; margin-top: 5px; line-height: 1.4; }
+      .crew-popover-quirk small { color: var(--dock-text-muted); }
+      .crew-popover-empty {
+        color: var(--dock-text-muted);
+        font-size: 10px;
+        line-height: 1.4;
+      }
+      .crew-popover-dismiss {
+        font-size: 10px;
+        padding: 0 10px;
+        min-height: 30px;
+        line-height: 1;
+        font-weight: 600;
+        color: var(--dock-red);
+        border: 1px solid rgba(160,64,48,0.3);
+        border-radius: 3px;
+        background: rgba(210, 185, 145, 0.5);
+        cursor: pointer;
+        font-family: inherit;
+        margin-top: 8px;
+        width: 100%;
+        transition: background 0.15s;
+      }
+      .crew-popover-dismiss:hover { background: rgba(160,64,48,0.15); }
+
+      /* News ticker at bottom of game area */
+      .news-ticker {
+        display: none;
+      }
+
+      /* ── Buttons ── */
+      .dock-btn {
+        border: 1px solid var(--dock-border);
+        background: rgba(210, 185, 145, 0.5);
+        color: var(--dock-text);
+        padding: 4px 10px;
+        font-size: 10px;
+        cursor: pointer;
+        font-family: inherit;
+        border-radius: 3px;
+        transition: background 0.15s;
+      }
+      .dock-btn:hover { background: rgba(210, 185, 145, 0.7); }
+      .dock-btn:active { background: rgba(210, 185, 145, 0.4); }
+
+      .placeholder-text {
+        color: var(--dock-text-muted);
+        font-size: 11px;
+        font-style: italic;
+      }
+
+      /* ── Crew portrait (unified — used in all states) ── */
+      .crew-card {
+        position: relative;
+        flex-shrink: 0;
+        transition: opacity 0.2s;
+        cursor: default;
+      }
+      .crew-card.clickable { cursor: pointer; }
+      .crew-card-portrait {
+        width: 36px;
+        height: 46px;
+        border-radius: 4px;
+        background-size: cover;
+        background-position: center top;
+        background-repeat: no-repeat;
+        border: 1px solid var(--dock-border);
+        transition: border-color 0.15s;
+      }
+      .crew-card.clickable:hover .crew-card-portrait { border-color: var(--dock-accent); }
+      .crew-card.crew-deployed .crew-card-portrait {
+        filter: grayscale(0.25) saturate(0.75) sepia(0.28) hue-rotate(160deg) brightness(0.98) contrast(0.9) opacity(0.76);
+        border-color: rgba(76, 126, 162, 0.45);
+      }
+
+      .crew-card.crew-dead { opacity: 0.5; }
+      .crew-card.crew-dead .crew-card-portrait {
+        position: relative;
+      }
+      .crew-card.crew-dead .crew-card-portrait::after {
+        content: '\2715';
+        position: absolute;
+        top: 0; left: 0; right: 0; bottom: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 28px;
+        font-weight: bold;
+        color: #c03020;
+        background: rgba(0,0,0,0.3);
+        border-radius: 3px;
+      }
+
+      /* ── Hire Modal ── */
+      .hire-modal-overlay {
+        display: none;
+        position: fixed;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(0,0,0,0.4);
+        z-index: 200;
+        align-items: center;
+        justify-content: center;
+      }
+      .hire-modal-overlay.active { display: flex; }
+      .hire-modal {
+        background: rgba(245, 235, 220, 0.97);
+        border: 1px solid var(--dock-border);
+        border-radius: 6px;
+        padding: 16px;
+        max-width: 500px;
+        width: 90%;
+        color: var(--dock-text);
+        box-shadow: 0 8px 32px rgba(80,60,30,0.2);
+      }
+      .hire-modal h3 {
+        font-size: 13px;
+        color: var(--dock-accent);
+        margin-bottom: 10px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+      }
+      .hire-candidates { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+      .hire-card {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: rgba(255,255,255,0.4);
+        border: 1px solid var(--dock-border);
+        border-radius: 4px;
+        padding: 8px 10px;
+        cursor: pointer;
+        transition: border-color 0.15s, background 0.15s;
+      }
+      .hire-card:hover { border-color: var(--dock-accent); background: rgba(255,255,255,0.6); }
+      .hire-card.disabled { opacity: 0.4; cursor: not-allowed; }
+      .hire-portrait-wrap {
+        position: relative;
+        flex-shrink: 0;
+      }
+      .hire-portrait {
+        width: 56px;
+        height: 75px;
+        background-size: cover;
+        background-position: center top;
+        background-repeat: no-repeat;
+        border-radius: 4px;
+        border: 1px solid var(--dock-border);
+        flex-shrink: 0;
+      }
+      .hire-recurring-badge-wrap {
+        position: absolute;
+        top: 50%;
+        right: 20px;
+        transform: translateY(-50%);
+        width: 26px;
+        height: 26px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .hire-recurring-badge {
+        width: 100%;
+        height: 100%;
+        background: transparent;
+        color: rgba(120,120,120,0.62);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 28px;
+        font-weight: 600;
+        line-height: 1;
+        transform: translateY(-2px);
+      }
+      .hire-info { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 3px; }
+      .hire-name-row {
+        display: flex;
+        align-items: center;
+      }
+      .hire-name { font-size: 14px; font-weight: 600; color: var(--dock-text); }
+      .hire-quirk { font-size: 11px; color: var(--dock-text-muted); font-style: italic; }
+      .hire-quirk small { color: var(--dock-text-muted); }
+      .hire-cost { font-size: 12px; font-weight: 600; color: var(--dock-green); margin-top: 4px; }
+      .hire-modal-actions {
+        display: flex;
+        gap: 8px;
+      }
+      .hire-modal-actions .dock-btn {
+        flex: 1;
+        min-height: 34px;
+        line-height: 1;
+      }
+      .hire-modal .dock-btn {
+        font-size: 12px;
+        padding: 0 12px;
+      }
+      .hire-modal-actions .dock-btn {
+        font-weight: 600;
+      }
+
+      /* ── Compact for small screens ── */
+      @media (max-height: 700px) {
+        .crew-card-portrait { width: 28px; height: 36px; }
+        .crew-slot-empty { width: 28px; height: 36px; font-size: 7px; }
+        .crew-slot-desc { display: none; }
+        .crew-slot { width: 105px; }
+        .crew-slot-header { font-size: 8px; }
+        .crew-slot-name { font-size: 9px; }
+        .menu-bank { font-size: 13px; }
+        .hire-portrait { width: 44px; height: 59px; }
+        .hire-name { font-size: 12px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="window">
+      <!-- Unified top bar — all states -->
+      <div class="crew-bar tactical-bar" id="tacticalBar">
+        <div class="tactical-bar-inner" id="tacticalBarInner">
+          <!-- Ship button (always visible) -->
+          <div class="menu-ship-wrap" id="menuShipWrap">
+            <div class="menu-ship-panel" id="menuShipBtn"></div>
+          </div>
+          <div class="ship-divider" aria-hidden="true"></div>
+          <!-- Crew slots (always) -->
+          <div class="tactical-crew-slots" id="tacticalCrewSlots"></div>
+          <!-- Right panel: bank + day (always) -->
+          <div class="menu-right-panel" id="menuRightPanel">
+            <span class="menu-bank" id="menuBankBalance">$1,000,000</span>
+            <span class="menu-week" id="menuWeek">Day 0</span>
+          </div>
+          <!-- Gameplay info (gameplay only) -->
+          <!-- Hidden elements for JS compatibility -->
+          <span id="tacticalInfo" style="display:none"></span>
+          <span id="faceBtn" style="display:none"></span>
+          <span id="mineCounter" style="display:none"></span>
+          <span id="timer" style="display:none"></span>
+          <div class="utility-controls">
+            <div class="utility-icons">
+              <button class="utility-icon-btn" id="soundToggleBtn" onclick="toggleMute()" title="Sound">
+                <span class="utility-sound-glyph sound-on" id="soundGlyph" aria-hidden="true"></span>
+              </button>
+              <button class="utility-icon-btn" onclick="showHelp()" title="Help">
+                <span class="utility-help-glyph" aria-hidden="true">?</span>
+              </button>
+            </div>
+            <button class="utility-restart-btn" onclick="newGame()">Restart</button>
+          </div>
+        </div>
+      </div>
+      <!-- Game canvas area -->
+      <div class="game-area">
+        <div class="board-wrap" id="boardWrap">
+          <canvas id="oceanCanvas"></canvas>
+          <canvas id="gameCanvas"></canvas>
+          <canvas id="landCanvas"></canvas>
+          <canvas id="spriteCanvas"></canvas>
+          <!-- Transit controls overlay -->
+          <div class="transit-controls" id="transitControls">
+            <button class="transit-btn" id="btnReverse" onclick="transitControl('reverse')">▼</button>
+            <button class="transit-btn" id="btnStop" onclick="transitControl('stop')">⏸</button>
+            <button class="transit-btn" id="btnForward" onclick="transitControl('forward')">▲</button>
+          </div>
+          <!-- Map stage card overlay -->
+          <div class="map-stage-card" id="mapStageCard"></div>
+        </div>
+      </div>
+      <!-- News ticker (MENU only) -->
+      <div class="news-ticker" id="newsTicker"></div>
+      <!-- Hidden status bar for JS compatibility -->
+      <div id="statusBar" style="display:none"></div>
+    </div>
+    <div class="rotate-prompt">
+      <span>&#128241;</span>
+      Rotate your device to landscape to play
+    </div>
+
+    <!-- Score overlay -->
+    <div class="modal-overlay" id="scoreOverlay">
+      <div class="modal">
+        <h2>&#127942; Cargo Delivered!</h2>
+        <table class="score-table">
+          <tr><td>Ship</td><td id="scoreShipName">—</td></tr>
+          <tr><td>FPVs shot down</td><td id="scoreFpvKills">—</td></tr>
+          <tr><td>Shaheds destroyed</td><td id="scoreShahedKills">—</td></tr>
+          <tr><td>Cargo value</td><td id="scoreRound">—</td></tr>
+          <tr><td>Bank balance</td><td id="scoreTotal">—</td></tr>
+        </table>
+        <div class="score-actions">
+          <button class="action-btn" onclick="goAgain()">
+            Go again
+          </button>
+          <button class="action-btn" onclick="cashOut()">
+            Cash out
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Shipwreck overlay -->
+    <div class="modal-overlay" id="shipwreckOverlay">
+      <div class="modal" style="max-width:420px">
+        <h2 id="shipwreckTitle">Shipwreck</h2>
+        <p id="shipwreckCause"></p>
+        <div id="shipwreckCrewList" class="shipwreck-crew-list"></div>
+        <p id="shipwreckBank" style="font-weight:700;font-size:13px;margin-top:8px"></p>
+        <div class="score-actions">
+          <button class="action-btn" id="shipwreckContinueBtn" onclick="onShipwreckContinue()">
+            Return to Port
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Retreat option (swimmer died) -->
+    <div class="modal-overlay" id="retreatOverlay">
+      <div class="modal">
+        <h2>Swimmer Lost!</h2>
+        <p>Your swimmer hit a mine. Without a swimmer, the next mine sinks the ship.<br><br>
+        You can retreat to the nearest port to hire a replacement (costs 1 day), or press on without one.</p>
+        <div class="score-actions">
+          <button class="action-btn" onclick="onRetreatToPort()">Retreat to port</button>
+          <button class="action-btn" onclick="onRetreatContinue()">Press on</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Incident tip -->
+    <div class="modal-overlay" id="incidentTipOverlay">
+      <div class="modal" style="max-width:420px">
+        <h2 id="incidentTipTitle">Incident</h2>
+        <p id="incidentTipBody"></p>
+        <div class="score-actions">
+          <button class="action-btn" onclick="closeIncidentTip()">Continue</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game over -->
+    <div class="modal-overlay" id="gameOverOverlay">
+      <div class="modal">
+        <h2>Game Over</h2>
+        <p>Your ship is lost and you don't have enough funds to buy a new one.</p>
+        <table class="score-table">
+          <tr><td>Bank</td><td id="gameOverBank">—</td></tr>
+          <tr><td>Days survived</td><td id="gameOverWeeks">—</td></tr>
+        </table>
+        <button class="action-btn" onclick="onGameOverRestart()">Start Over</button>
+      </div>
+    </div>
+
+    <!-- Hire crew modal -->
+    <div class="hire-modal-overlay" id="hireModal">
+      <div class="hire-modal">
+        <h3 id="hireModalTitle">Hire Crew</h3>
+        <div class="hire-candidates" id="hireCandidateList"></div>
+        <div class="hire-modal-actions">
+          <button class="dock-btn" onclick="closeHireModal()">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Help modal -->
+    <div class="modal-overlay" id="helpModal">
+      <div class="modal">
+        <h2>Hormuz Run</h2>
+        <p>
+          Navigate an oil tanker through the Strait of Hormuz!<br /><br />
+          <b>Phase 1 — Minesweeper</b><br />
+          Tap/click to reveal cells. Long-press/right-click to flag.<br />
+          Clear a path from the left edge to the right edge.<br /><br />
+          <b>Phase 2 — Transit</b><br />
+          Your ship sails through the cleared path.<br />
+          Use ↑/↓ to speed up or reverse. Space to stop.<br />
+          Click FPV drones to shoot them down (shotgun)!<br />
+          Bigger ships have a gunner — click shaheds to destroy them (auto cannon).<br />
+          Dodge missiles by changing speed — no defense against those.<br />
+          One hit = game over. Bigger ships = more cargo but more threats.
+        </p>
+        <button
+          onclick="document.getElementById('helpModal').classList.remove('active')"
+        >
+          OK
+        </button>
+      </div>
+    </div>
+
+    <script src="js/zzfx.js"></script>
+    <script src="js/map.js"></script>
+    <script src="js/ships.js"></script>
+    <script src="js/roles.js"></script>
+    <script src="js/crew.js"></script>
+    <script src="js/locations.js"></script>
+    <script src="js/worldmap.js"></script>
+    <script src="js/campaign.js"></script>
+    <script src="js/persistence.js"></script>
+    <script src="js/news.js"></script>
+    <script src="js/dock.js"></script>
+    <script src="js/renderer.js"></script>
+    <script src="js/minesweeper.js"></script>
+    <script src="js/transit.js"></script>
+    <script src="js/sounds.js"></script>
+    <script src="js/input.js"></script>
+    <script src="js/game.js"></script>
+  </body>
+</html>
